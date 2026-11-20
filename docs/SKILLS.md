@@ -19,6 +19,7 @@ any installer. `skills-lock.json` pins the exact source commit of each skill.
 | `webapp-testing` | anthropics/skills | Driving the running app in a real browser (Playwright): clicks, screenshots, console errors. |
 | `skill-creator` | anthropics/skills | Writing, testing and improving new skills. |
 | `k6` | grafana/skills | Load and performance tests for the API with k6. |
+| `21st-*` (7 skills) | 21st-dev/skill | 21st.dev catalog via the `21st` CLI: search/install React + shadcn components (`21st-cli-use`), build/explore/review UI (`21st-ui-build`, `21st-ui-explore`, `21st-ui-review`), generate UI with 21st AI (`21st-ai`), publish (`21st-registry`, `21st-design-sync`). |
 
 ## Project-rule notes (read before relying on a skill)
 
@@ -39,6 +40,11 @@ Project rules in `docs/TECH_STACK.md` win over any skill.
   shadcn/ui, never as standalone static HTML.
 - **`skill-creator` scripts are Python.** They are dev tooling only and never
   part of the product.
+- **21st.dev needs a 21st API key** (`21st login`, or the `TWENTY_FIRST_API_KEY`
+  you already use for the 21st MCP in my-setup). Components pulled from 21st are
+  a starting point: adapt them to our tokens, RTL, i18n and accessibility before
+  committing. `21st-registry` and `21st-design-sync` publish to the public
+  21st.dev site, so never run them without Fahad's explicit OK.
 - Every UI skill must respect full Arabic RTL / English LTR support.
 
 Not carried over from `my-setup` on purpose: VS Code settings, personal Claude
