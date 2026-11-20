@@ -40,9 +40,42 @@ src/
     health/        /health/live, /health/ready
 ```
 
+`app.module.ts` wires the modules and global guards; `bootstrap.ts` builds the HTTP app (also
+used by e2e tests); `main.ts` starts the server.
+
 Each feature module owns its controller, service and (later) its tables. Modules talk to each
 other through exported services, never through each other's tables. When a module genuinely
 needs to scale separately it can be extracted, but not before.
+
+### Folder convention (NestJS, module-based) — اتفاقية ترتيب الملفات
+
+The API is organised **by business module, not by layer** (decided by Fahad, 2026-11-20).
+Everything a feature needs lives in one folder, so a module can be read, changed or extracted
+on its own.
+
+| Folder                  | Holds                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `src/config/`           | Environment and app-wide configuration                                                     |
+| `src/common/`           | Cross-cutting code with no business meaning: request context, error filter, pipes, helpers |
+| `src/infra/`            | Technical adapters: Prisma, Redis, BullMQ, Socket.IO, rate-limit storage                   |
+| `src/modules/<module>/` | One business module per folder                                                             |
+
+Inside a module, files are named `<module>.<kind>.ts`:
+
+```
+src/modules/branches/
+  branches.module.ts        Nest module: imports, providers, exports
+  branches.controller.ts    HTTP routes (decorators define the routes)
+  branches.service.ts       business logic + Prisma access through prisma.scoped()
+  dto/                      request/response DTOs that are API-only (optional)
+  *.spec.ts                 unit tests next to the code they test
+```
+
+- **DTOs / validation:** payload schemas shared with the web app live in `packages/shared`
+  (Zod) and are applied with `ZodPipe`; only API-internal shapes go in a module's `dto/`.
+- Guards, interceptors and decorators belong to the module that owns the concern
+  (`auth/`, `access/`, `idempotency/`) and are registered globally in `app.module.ts`.
+- New modules (orders, payments, inventory, kds, …) follow the same shape.
 
 ### Request pipeline
 
