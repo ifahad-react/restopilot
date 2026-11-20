@@ -1,0 +1,67 @@
+import type { Dictionary } from './ar';
+
+const en: Dictionary = {
+  app: { name: 'RestoPilot', tagline: 'Restaurant management & POS' },
+  common: {
+    loading: 'Loading…',
+    save: 'Save',
+    cancel: 'Cancel',
+    retry: 'Retry',
+    signOut: 'Sign out',
+    language: 'Language',
+    offline: 'You are offline. Actions are saved and will sync automatically.',
+    pendingSync: (n: number) => `${n} action${n === 1 ? '' : 's'} waiting to sync`,
+    error: 'Something went wrong',
+  },
+  auth: {
+    loginTitle: 'Sign in',
+    loginSubtitle: "Access your business's dashboard",
+    registerTitle: 'Create an account',
+    registerSubtitle: 'Start running your restaurant in minutes',
+    name: 'Name',
+    email: 'Email',
+    password: 'Password',
+    login: 'Sign in',
+    register: 'Create account',
+    noAccount: "Don't have an account?",
+    haveAccount: 'Already have an account?',
+    invalidCredentials: 'Incorrect email or password',
+    validation: {
+      name: 'Name is required',
+      email: 'Enter a valid email address',
+      password: 'Password must be at least 8 characters',
+    },
+  },
+  onboarding: {
+    title: 'Create your business',
+    subtitle: 'Basic details about your restaurant and first branch',
+    nameAr: 'Business name (Arabic)',
+    nameEn: 'Business name (English)',
+    slug: 'URL identifier',
+    slugHint: 'Lowercase letters, digits and dashes, e.g. my-restaurant',
+    vatNumber: 'VAT number (optional)',
+    branchName: 'First branch name',
+    branchCode: 'Branch code',
+    submit: 'Create business',
+    slugTaken: 'This identifier is taken, choose another',
+    validation: {
+      required: 'This field is required',
+      slug: 'Invalid identifier',
+      vat: 'VAT number must be 15 digits starting and ending with 3',
+    },
+  },
+  dashboard: {
+    title: 'Dashboard',
+    welcome: (name: string) => `Welcome, ${name}`,
+    business: 'Business',
+    branches: 'Branches',
+    activeBranch: 'Active branch',
+    allBranches: 'All branches',
+    noBranches: 'No branches',
+    active: 'Active',
+    inactive: 'Inactive',
+    owner: 'Owner',
+  },
+};
+
+export default en;

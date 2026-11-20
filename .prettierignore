@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+**/dist
+**/.next
+**/src/generated
+**/migrations/**/*.sql
+**/next-env.d.ts

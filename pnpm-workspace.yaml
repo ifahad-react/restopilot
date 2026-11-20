@@ -1,0 +1,18 @@
+packages:
+  - apps/*
+  - packages/*
+
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - '@swc/core'
+  - '@tailwindcss/oxide'
+  - esbuild
+  - msgpackr-extract
+  - prisma
+  - sharp
+  - unrs-resolver
+
+overrides:
+  # A @babel 7.x package (via eslint-config-next) requests @babel/parser ^7.29.15,
+  # which is not published on npm. Pin to the latest published 7.x.
+  '@babel/parser@^7': 7.29.14

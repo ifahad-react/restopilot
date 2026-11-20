@@ -1,0 +1,50 @@
+{
+  "name": "@restopilot/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RestoPilot web app — Next.js App Router (Arabic RTL / English LTR)",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.7",
+    "@radix-ui/react-slot": "^1.2.3",
+    "@restopilot/shared": "workspace:*",
+    "@tanstack/react-query": "^5.108.2",
+    "better-auth": "^1.7.27",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.77.0",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-hook-form": "^7.92.0",
+    "server-only": "^0.0.1",
+    "recharts": "^3.11.0",
+    "socket.io-client": "^4.8.1",
+    "tailwind-merge": "^3.7.1",
+    "zod": "^4.1.0",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "fake-indexeddb": "^6.2.0",
+    "tailwindcss": "4.3.3",
+    "tw-animate-css": "^1.4.0",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.2"
+  }
+}
