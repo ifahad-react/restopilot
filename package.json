@@ -1,0 +1,25 @@
+{
+  "name": "restopilot",
+  "private": true,
+  "description": "RestoPilot — multi-tenant restaurant management & POS SaaS for Saudi Arabia",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d postgres redis",
+    "db:migrate": "pnpm --filter @restopilot/api prisma:migrate:deploy"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "turbo": "^2.11.13"
+  }
+}
