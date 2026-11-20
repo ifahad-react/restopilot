@@ -1,0 +1,303 @@
+// RestoPilot — base multi-tenant schema.
+//
+// Conventions
+// - Every operational table carries `tenantId` (and `branchId` where it applies).
+//   Queries go through the tenant-scoped Prisma client, which injects `tenantId`.
+// - Domain primary keys are UUIDv7. Records that can be created offline (orders,
+//   payments, invoices…) receive their id from the device, never from the DB.
+// - Money is stored as integer minor units (halalas), never floats.
+// - Mutable aggregates have a `version` column for optimistic concurrency.
+// - Timestamps are `timestamptz`; business days are computed in the branch timezone.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────
+// Authentication (Better Auth core tables)
+// ─────────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false) @map("email_verified")
+  image         String?
+  locale        String    @default("ar")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions    Session[]
+  accounts    Account[]
+  memberships Membership[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id")
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(3)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Tenancy
+// ─────────────────────────────────────────────────────────────
+
+enum TenantStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+  CANCELLED
+}
+
+model Tenant {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  slug          String       @unique
+  nameAr        String       @map("name_ar")
+  nameEn        String?      @map("name_en")
+  status        TenantStatus @default(TRIAL)
+  vatNumber     String?      @map("vat_number")
+  crNumber      String?      @map("cr_number")
+  defaultLocale String       @default("ar") @map("default_locale")
+  timezone      String       @default("Asia/Riyadh")
+  currency      String       @default("SAR") @db.Char(3)
+  version       Int          @default(0)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  branches    Branch[]
+  memberships Membership[]
+  roles       Role[]
+  devices     Device[]
+  auditLogs   AuditLog[]
+
+  @@map("tenants")
+}
+
+model Branch {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  code      String
+  nameAr    String   @map("name_ar")
+  nameEn    String?  @map("name_en")
+  phone     String?
+  address   String?
+  city      String?
+  timezone  String   @default("Asia/Riyadh")
+  isActive  Boolean  @default(true) @map("is_active")
+  version   Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  roleAssignments RoleAssignment[]
+  devices         Device[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, isActive])
+  @@map("branches")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Access control (RBAC scoped to tenant and branch)
+// ─────────────────────────────────────────────────────────────
+
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+/// A user's membership in a tenant. One user can belong to several tenants.
+model Membership {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  tenantId  String           @map("tenant_id") @db.Uuid
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId    String           @map("user_id")
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    MembershipStatus @default(ACTIVE)
+  isOwner   Boolean          @default(false) @map("is_owner")
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  assignments RoleAssignment[]
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model Role {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  key         String
+  nameAr      String   @map("name_ar")
+  nameEn      String?  @map("name_en")
+  /// System roles are seeded per tenant and cannot be deleted or renamed.
+  isSystem    Boolean  @default(false) @map("is_system")
+  permissions String[]
+  version     Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  assignments RoleAssignment[]
+
+  @@unique([tenantId, key])
+  @@map("roles")
+}
+
+/// Grants a role to a member, either tenant-wide (branchId = null) or for one branch.
+model RoleAssignment {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  tenantId     String     @map("tenant_id") @db.Uuid
+  membershipId String     @map("membership_id") @db.Uuid
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  roleId       String     @map("role_id") @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  branchId     String?    @map("branch_id") @db.Uuid
+  branch       Branch?    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  // Uniqueness incl. NULL branch is enforced by a partial index in the migration.
+  @@index([tenantId, membershipId])
+  @@index([roleId])
+  @@map("role_assignments")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Devices (POS terminals, KDS screens) — the unit of offline sync
+// ─────────────────────────────────────────────────────────────
+
+enum DeviceType {
+  POS
+  KDS
+  SIGNAGE
+  WAITER
+}
+
+model Device {
+  id           String     @id @db.Uuid // generated on the device
+  tenantId     String     @map("tenant_id") @db.Uuid
+  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branchId     String     @map("branch_id") @db.Uuid
+  branch       Branch     @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  type         DeviceType
+  name         String
+  isActive     Boolean    @default(true) @map("is_active")
+  /// Highest client sequence number the server has applied from this device.
+  lastSyncSeq  BigInt     @default(0) @map("last_sync_seq")
+  lastSeenAt   DateTime?  @map("last_seen_at") @db.Timestamptz(3)
+  registeredBy String?    @map("registered_by")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([tenantId, branchId])
+  @@map("devices")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Idempotency — makes every mutation safe to replay (offline sync, retries)
+// ─────────────────────────────────────────────────────────────
+
+enum IdempotencyStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+model IdempotencyRecord {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  tenantId     String?           @map("tenant_id") @db.Uuid
+  /// Scope = tenant id or "user:<id>" for requests outside a tenant.
+  scope        String
+  key          String
+  userId       String?           @map("user_id")
+  method       String
+  path         String
+  requestHash  String            @map("request_hash")
+  status       IdempotencyStatus @default(IN_PROGRESS)
+  responseCode Int?              @map("response_code")
+  responseBody Json?             @map("response_body")
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt  DateTime?         @map("completed_at") @db.Timestamptz(3)
+  expiresAt    DateTime          @map("expires_at") @db.Timestamptz(3)
+
+  @@unique([scope, key])
+  @@index([expiresAt])
+  @@map("idempotency_records")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Audit log — append-only
+// ─────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branchId    String?  @map("branch_id") @db.Uuid
+  actorUserId String?  @map("actor_user_id")
+  deviceId    String?  @map("device_id") @db.Uuid
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id")
+  before      Json?
+  after       Json?
+  metadata    Json?
+  ipAddress   String?  @map("ip_address")
+  userAgent   String?  @map("user_agent")
+  requestId   String?  @map("request_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, entityType, entityId])
+  @@index([tenantId, actorUserId])
+  @@map("audit_logs")
+}
