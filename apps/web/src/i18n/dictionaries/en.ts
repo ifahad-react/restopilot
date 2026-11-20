@@ -10,7 +10,7 @@ const en: Dictionary = {
     signOut: 'Sign out',
     language: 'Language',
     offline: 'You are offline. Actions are saved and will sync automatically.',
-    pendingSync: (n: number) => `${n} action${n === 1 ? '' : 's'} waiting to sync`,
+    pendingSync: { one: '{n} action waiting to sync', other: '{n} actions waiting to sync' },
     error: 'Something went wrong',
   },
   auth: {
@@ -52,7 +52,7 @@ const en: Dictionary = {
   },
   dashboard: {
     title: 'Dashboard',
-    welcome: (name: string) => `Welcome, ${name}`,
+    welcome: 'Welcome, {name}',
     business: 'Business',
     branches: 'Branches',
     activeBranch: 'Active branch',

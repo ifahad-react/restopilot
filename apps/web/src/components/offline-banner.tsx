@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { WifiOff } from 'lucide-react';
+import { plural } from '@/i18n/format';
 import { useI18n } from '@/i18n/provider';
 import { pendingCount } from '@/lib/offline/outbox';
 
 export function OfflineBanner() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [online, setOnline] = useState(true);
   const [pending, setPending] = useState(0);
 
@@ -33,7 +34,7 @@ export function OfflineBanner() {
       className="flex items-center justify-center gap-2 bg-amber-100 px-4 py-2 text-sm text-amber-900"
     >
       <WifiOff className="size-4" aria-hidden />
-      <span>{online ? t.common.pendingSync(pending) : t.common.offline}</span>
+      <span>{online ? plural(locale, t.common.pendingSync, pending) : t.common.offline}</span>
     </div>
   );
 }
