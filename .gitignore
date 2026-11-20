@@ -13,3 +13,4 @@ playwright-report/
 test-results/
 .DS_Store
 *.log
+next-env.d.ts
