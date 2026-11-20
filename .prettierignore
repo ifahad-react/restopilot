@@ -4,3 +4,7 @@ pnpm-lock.yaml
 **/src/generated
 **/migrations/**/*.sql
 **/next-env.d.ts
+
+# Third-party Claude Code skills (vendored as-is)
+.claude/skills
+skills-lock.json
