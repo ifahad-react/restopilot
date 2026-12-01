@@ -41,6 +41,24 @@ export class AccessContext {
     if (!this.can(permission, branchId)) throw forbidden();
   }
 
+  /**
+   * Rejects granting permissions the caller does not hold tenant-wide, so a
+   * delegated admin (member.manage / role.manage) cannot escalate anyone,
+   * including themselves, beyond their own access.
+   */
+  assertCanGrant(permissions: Iterable<string>): void {
+    if (this.isOwner) return;
+    const held: ReadonlySet<string> = resolvePermissions(
+      this.cls.get('assignments') ?? [],
+      null,
+      false,
+    );
+    for (const permission of permissions) {
+      if (!held.has(permission))
+        throw forbidden(`Cannot grant a permission you do not hold: ${permission}`);
+    }
+  }
+
   branches(): 'all' | Set<string> {
     return accessibleBranches(this.cls.get('assignments') ?? [], this.isOwner);
   }
