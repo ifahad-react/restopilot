@@ -112,6 +112,8 @@ src/modules/branches/
 - Branch-scoped assignments never grant tenant-only permissions (create branches, manage roles,
   manage members, read audit log).
 - The owner always has every permission and cannot be demoted.
+- Nobody but the owner can grant a permission they do not hold tenant-wide (assigning a role,
+  creating a role or widening one), so delegated admins cannot escalate themselves or others.
 - Route-level checks use `@RequirePermissions(...)`; checks that depend on a path parameter
   (e.g. "may update _this_ branch") use `AccessContext.assert(permission, branchId)`.
 

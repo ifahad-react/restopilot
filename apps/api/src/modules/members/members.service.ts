@@ -90,7 +90,10 @@ export class MembersService {
       ...new Set(assignments.map((a) => a.branchId).filter((b): b is string => !!b)),
     ];
     const [roles, branches] = await Promise.all([
-      tx.role.findMany({ where: { id: { in: roleIds } }, select: { id: true, key: true } }),
+      tx.role.findMany({
+        where: { id: { in: roleIds } },
+        select: { id: true, key: true, permissions: true },
+      }),
       tx.branch.count({ where: { id: { in: branchIds } } }),
     ]);
     if (roles.length !== roleIds.length || branches !== branchIds.length) {
@@ -105,6 +108,7 @@ export class MembersService {
         message: 'The owner role cannot be assigned',
       });
     }
+    this.access.assertCanGrant(roles.flatMap((r) => r.permissions));
   }
 
   private async writeAssignments(tx: TenantTx, membershipId: string, assignments: Assignment[]) {
