@@ -145,6 +145,56 @@ describe('Foundation (e2e)', () => {
     );
   });
 
+  it('does not let delegated admins grant permissions they do not hold', async () => {
+    const owner = await signUp('grantor');
+    const delegate = await signUp('delegate');
+    const { tenant } = await onboard(owner.agent, `grant-${run}`);
+    const scoped = (agent: Agent, method: 'get' | 'post' | 'patch' | 'put', url: string) =>
+      agent[method](url).set(HEADERS.tenant, tenant.id);
+
+    // A custom "people admin" role that may manage members and roles, nothing else.
+    const peopleAdmin = await scoped(owner.agent, 'post', '/api/v1/roles')
+      .set(HEADERS.idempotencyKey, uuidv7())
+      .send({
+        key: 'people_admin',
+        name: { ar: 'مسؤول الموظفين' },
+        permissions: ['member.read', 'member.manage', 'role.read', 'role.manage'],
+      })
+      .expect(201);
+    const member = await scoped(owner.agent, 'post', '/api/v1/members')
+      .set(HEADERS.idempotencyKey, uuidv7())
+      .send({ email: delegate.email, assignments: [{ roleId: peopleAdmin.body.id }] })
+      .expect(201);
+    const roles = await scoped(owner.agent, 'get', '/api/v1/roles').expect(200);
+    const admin = roles.body.find((r: { key: string }) => r.key === 'admin');
+
+    // Assigning the all-permissions admin role (here: to themselves) is an escalation.
+    const escalate = await scoped(
+      delegate.agent,
+      'put',
+      `/api/v1/members/${member.body.id}/assignments`,
+    )
+      .send({ assignments: [{ roleId: admin.id }] })
+      .expect(403);
+    expect(escalate.body.error.code).toBe('FORBIDDEN');
+
+    // So is widening a role, or creating one, beyond the caller's own permissions.
+    await scoped(delegate.agent, 'patch', `/api/v1/roles/${peopleAdmin.body.id}`)
+      .send({ version: peopleAdmin.body.version, permissions: ['member.manage', 'audit.read'] })
+      .expect(403);
+    await scoped(delegate.agent, 'post', '/api/v1/roles')
+      .set(HEADERS.idempotencyKey, uuidv7())
+      .send({ key: 'auditor', name: { ar: 'مدقق' }, permissions: ['audit.read'] })
+      .expect(403);
+    await scoped(delegate.agent, 'get', '/api/v1/audit-logs').expect(403);
+
+    // Granting permissions they do hold still works.
+    await scoped(delegate.agent, 'post', '/api/v1/roles')
+      .set(HEADERS.idempotencyKey, uuidv7())
+      .send({ key: 'member_viewer', name: { ar: 'عارض الموظفين' }, permissions: ['member.read'] })
+      .expect(201);
+  });
+
   it('keeps tenants isolated from each other', async () => {
     const a = await signUp('alpha');
     const b = await signUp('bravo');
