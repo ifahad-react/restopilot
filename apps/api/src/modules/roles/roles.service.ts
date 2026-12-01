@@ -22,6 +22,7 @@ export class RolesService {
   }
 
   async create(input: CreateRoleInput) {
+    this.access.assertCanGrant(input.permissions);
     return this.prisma.scoped().$transaction(async (tx) => {
       const role = await tx.role.create({
         data: {
@@ -41,6 +42,7 @@ export class RolesService {
   }
 
   async update(id: string, input: UpdateRoleInput) {
+    if (input.permissions) this.access.assertCanGrant(input.permissions);
     return this.prisma.scoped().$transaction(async (tx) => {
       const before = await tx.role.findUnique({ where: { id } });
       if (!before) throw notFound('Role');
