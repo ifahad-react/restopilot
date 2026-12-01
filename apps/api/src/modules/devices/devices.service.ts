@@ -1,5 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import type { RegisterDeviceInput } from '@restopilot/shared';
+import { PERMISSIONS, type RegisterDeviceInput } from '@restopilot/shared';
 import type { Device } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AccessContext } from '../access/access-context.service.js';
@@ -28,7 +28,8 @@ export class DevicesService {
   /**
    * Registers (or re-registers) a device under the active branch. The id is
    * generated on the device, so re-running registration after a reinstall or a
-   * lost response is safe. An id owned by another tenant is rejected.
+   * lost response is safe. An id owned by another tenant is rejected, and a
+   * device can only be moved out of a branch the caller may manage devices in.
    */
   async register(input: RegisterDeviceInput) {
     const tenantId = this.access.tenantId;
@@ -44,6 +45,13 @@ export class DevicesService {
       });
 
     return this.prisma.scoped().$transaction(async (tx) => {
+      const existing = await tx.device.findUnique({
+        where: { id: input.id },
+        select: { branchId: true },
+      });
+      if (existing && existing.branchId !== branchId) {
+        this.access.assert(PERMISSIONS.DEVICE_MANAGE, existing.branchId);
+      }
       const device = await tx.device.upsert({
         where: { id: input.id },
         create: {
