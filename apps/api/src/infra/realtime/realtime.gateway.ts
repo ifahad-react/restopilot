@@ -9,6 +9,9 @@ import { AUTH } from '../../modules/auth/auth.constants.js';
 import { canAccessBranch } from '../../modules/access/resolve-permissions.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
+/** Same rule as AccessGuard: members of suspended or cancelled tenants get no live data. */
+const INACTIVE_TENANT_STATUSES: ReadonlySet<string> = new Set(['SUSPENDED', 'CANCELLED']);
+
 export const tenantRoom = (tenantId: string) => `tenant:${tenantId}`;
 export const branchRoom = (tenantId: string, branchId: string) =>
   `tenant:${tenantId}:branch:${branchId}`;
@@ -17,7 +20,8 @@ export const branchRoom = (tenantId: string, branchId: string) =>
  * Socket.IO entry point for live updates (KDS tickets, order status, sync
  * notifications). Clients connect with their session cookie and
  * `auth: { tenantId, branchId? }`; they are joined to tenant/branch rooms only
- * after membership and branch access are verified.
+ * after membership, tenant status and branch access are verified, as AccessGuard
+ * does for HTTP requests.
  */
 @WebSocketGateway({
   namespace: '/realtime',
@@ -46,9 +50,14 @@ export class RealtimeGateway implements OnGatewayConnection {
 
       const membership = await this.prisma.membership.findUnique({
         where: { tenantId_userId: { tenantId, userId: session.user.id } },
-        include: { assignments: { select: { branchId: true } } },
+        include: {
+          tenant: { select: { status: true } },
+          assignments: { select: { branchId: true } },
+        },
       });
       if (!membership || membership.status !== 'ACTIVE') return void client.disconnect(true);
+      if (INACTIVE_TENANT_STATUSES.has(membership.tenant.status))
+        return void client.disconnect(true);
 
       await client.join(tenantRoom(tenantId));
       if (branchId) {
@@ -58,7 +67,11 @@ export class RealtimeGateway implements OnGatewayConnection {
           roleKey: '',
           permissions: [],
         }));
-        if (!canAccessBranch(assignments, membership.isOwner, branchId))
+        const branch = await this.prisma.branch.findFirst({
+          where: { id: branchId, tenantId },
+          select: { id: true },
+        });
+        if (!branch || !canAccessBranch(assignments, membership.isOwner, branchId))
           return void client.disconnect(true);
         await client.join(branchRoom(tenantId, branchId));
       }
