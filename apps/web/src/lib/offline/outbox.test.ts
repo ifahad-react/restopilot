@@ -18,6 +18,18 @@ describe('offline outbox', () => {
     expect(b.seq).toBeGreaterThan(a.seq);
   });
 
+  it('keeps every entry when writes are queued concurrently', async () => {
+    const queued = await Promise.all([
+      enqueue({ ...base, path: '/orders', body: { n: 1 } }),
+      enqueue({ ...base, path: '/payments', body: { n: 2 } }),
+      enqueue({ ...base, path: '/invoices', body: { n: 3 } }),
+    ]);
+    const entries = await listOutbox();
+    expect(entries.map((e) => e.path)).toEqual(['/orders', '/payments', '/invoices']);
+    expect(entries.map((e) => e.seq)).toEqual([1, 2, 3]);
+    expect(queued.map((e) => e.seq)).toEqual([1, 2, 3]);
+  });
+
   it('sends in order and removes delivered entries', async () => {
     await enqueue({ ...base, path: '/orders', body: {} });
     await enqueue({ ...base, path: '/payments', body: {} });
