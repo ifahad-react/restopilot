@@ -19,19 +19,25 @@ async function sendEntry(entry: OutboxEntry): Promise<SendResult> {
     });
     return { ok: true };
   } catch (error) {
-    if (error instanceof ApiError) {
-      // 409 "in progress" means the server is still handling a previous send — retry later.
-      const retryable = error.retryable || error.code === 'IDEMPOTENCY_IN_PROGRESS';
-      return {
-        ok: false,
-        status: error.status,
-        code: error.code,
-        message: error.message,
-        retryable,
-      };
-    }
+    return toSendResult(error);
+  }
+}
+
+/**
+ * Decides whether a failed send stays queued or is parked for review. An
+ * expired session (401) must keep the queue intact: the cashier signs in again
+ * and the same entries sync, instead of every offline sale being rejected.
+ */
+export function toSendResult(error: unknown): SendResult {
+  if (!(error instanceof ApiError)) {
     return { ok: false, status: 0, code: 'UNKNOWN', message: String(error), retryable: true };
   }
+  const retryable =
+    error.retryable ||
+    error.status === 401 ||
+    // 409 "in progress" means the server is still handling a previous send.
+    error.code === 'IDEMPOTENCY_IN_PROGRESS';
+  return { ok: false, status: error.status, code: error.code, message: error.message, retryable };
 }
 
 let running: Promise<unknown> | null = null;
