@@ -55,7 +55,11 @@ export class MembersService {
     return this.prisma.scoped().$transaction(async (tx) => {
       const membership = await tx.membership.findUnique({
         where: { id: membershipId },
-        include: { assignments: { select: { roleId: true, branchId: true } } },
+        include: {
+          assignments: {
+            select: { roleId: true, branchId: true, role: { select: { permissions: true } } },
+          },
+        },
       });
       if (!membership) throw notFound('Member');
       if (membership.isOwner) {
@@ -64,6 +68,9 @@ export class MembersService {
           message: "The owner's access cannot be changed",
         });
       }
+      // Changing a member's access also revokes what they hold, so the caller
+      // must hold all of it; otherwise a delegated admin could demote a superior.
+      this.access.assertCanGrant(membership.assignments.flatMap((a) => a.role.permissions));
       await this.validateAssignments(tx, input.assignments);
       await tx.roleAssignment.deleteMany({ where: { membershipId } });
       await this.writeAssignments(tx, membershipId, input.assignments);
@@ -72,7 +79,7 @@ export class MembersService {
           action: 'member.assignments_changed',
           entityType: 'Membership',
           entityId: membershipId,
-          before: membership.assignments,
+          before: membership.assignments.map(({ roleId, branchId }) => ({ roleId, branchId })),
           after: input.assignments,
         },
         tx,
