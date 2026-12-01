@@ -4,6 +4,7 @@ import {
   ConflictException,
   type ExecutionContext,
   Injectable,
+  Logger,
   type NestInterceptor,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -23,6 +24,8 @@ const STALE_LOCK_MS = 2 * 60 * 1000;
 
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
+  private readonly logger = new Logger(IdempotencyInterceptor.name);
+
   constructor(
     private readonly reflector: Reflector,
     private readonly prisma: PrismaService,
@@ -62,21 +65,6 @@ export class IdempotencyInterceptor implements NestInterceptor {
           return of(claim.body);
         }
         return next.handle().pipe(
-          switchMap((body) =>
-            from(
-              this.prisma.idempotencyRecord.update({
-                where: { id: claim.id },
-                data: {
-                  status: 'COMPLETED',
-                  responseCode: res.statusCode,
-                  responseBody: (body === undefined
-                    ? Prisma.JsonNull
-                    : JSON.parse(JSON.stringify(body))) as Prisma.InputJsonValue,
-                  completedAt: new Date(),
-                },
-              }),
-            ).pipe(switchMap(() => of(body))),
-          ),
           // Failed requests release the key so the client can retry with the same key.
           catchError((error: unknown) =>
             from(
@@ -84,6 +72,31 @@ export class IdempotencyInterceptor implements NestInterceptor {
                 .delete({ where: { id: claim.id } })
                 .catch(() => undefined),
             ).pipe(switchMap(() => throwError(() => error))),
+          ),
+          // The handler's work is committed at this point, so a failure to store the
+          // response must neither release the key (a retry would run it twice) nor
+          // turn the success into an error.
+          switchMap((body) =>
+            from(
+              this.prisma.idempotencyRecord
+                .update({
+                  where: { id: claim.id },
+                  data: {
+                    status: 'COMPLETED',
+                    responseCode: res.statusCode,
+                    responseBody: (body === undefined
+                      ? Prisma.JsonNull
+                      : JSON.parse(JSON.stringify(body))) as Prisma.InputJsonValue,
+                    completedAt: new Date(),
+                  },
+                })
+                .catch((error: unknown) => {
+                  this.logger.error(
+                    `Failed to store idempotent response for record ${claim.id}`,
+                    error instanceof Error ? error.stack : String(error),
+                  );
+                }),
+            ).pipe(switchMap(() => of(body))),
           ),
         );
       }),
