@@ -1,3 +1,5 @@
+import type { Plural } from '../format';
+
 const ar = {
   app: { name: 'ريستو بايلوت', tagline: 'نظام إدارة المطاعم والكاشير' },
   common: {
@@ -8,7 +10,7 @@ const ar = {
     signOut: 'تسجيل الخروج',
     language: 'اللغة',
     offline: 'أنت غير متصل بالإنترنت. سيتم حفظ العمليات ومزامنتها تلقائياً.',
-    pendingSync: (n: number) => `${n} عملية بانتظار المزامنة`,
+    pendingSync: { other: '{n} عملية بانتظار المزامنة' } as Plural,
     error: 'حدث خطأ غير متوقع',
   },
   auth: {
@@ -50,7 +52,7 @@ const ar = {
   },
   dashboard: {
     title: 'لوحة التحكم',
-    welcome: (name: string) => `أهلاً ${name}`,
+    welcome: 'أهلاً {name}',
     business: 'المنشأة',
     branches: 'الفروع',
     activeBranch: 'الفرع النشط',

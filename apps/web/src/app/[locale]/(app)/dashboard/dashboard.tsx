@@ -4,17 +4,35 @@ import { useQuery } from '@tanstack/react-query';
 import { Building2, MapPin, Store } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { localeDirection } from '@/i18n/config';
+import { format } from '@/i18n/format';
 import { useI18n } from '@/i18n/provider';
 import { api } from '@/lib/api';
 import { localized, type Branch, type MeResponse } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/stores/workspace';
+import { useShallow } from 'zustand/react/shallow';
 
 export function Dashboard() {
   const { t, locale } = useI18n();
+  const dir = localeDirection(locale);
   const router = useRouter();
-  const { tenantId, branchId, setTenant, setBranch } = useWorkspace();
+  const { tenantId, branchId, setTenant, setBranch } = useWorkspace(
+    useShallow((s) => ({
+      tenantId: s.tenantId,
+      branchId: s.branchId,
+      setTenant: s.setTenant,
+      setBranch: s.setBranch,
+    })),
+  );
 
   const me = useQuery({
     queryKey: ['me'],
@@ -44,24 +62,29 @@ export function Dashboard() {
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">{t.dashboard.welcome(me.data!.user.name)}</h1>
+          <h1 className="text-2xl font-bold">
+            {format(t.dashboard.welcome, { name: me.data!.user.name })}
+          </h1>
           <p className="text-muted-foreground">{t.dashboard.title}</p>
         </div>
         {tenants && tenants.length > 1 ? (
-          <label className="grid gap-1 text-sm">
-            <span className="text-muted-foreground">{t.dashboard.business}</span>
-            <select
-              className="h-10 rounded-md border bg-background px-3"
-              value={tenantId ?? ''}
-              onChange={(e) => setTenant(e.target.value)}
-            >
-              {tenants.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {localized(locale, x.nameAr, x.nameEn)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="grid gap-1 text-sm">
+            <span id="tenant-select-label" className="text-muted-foreground">
+              {t.dashboard.business}
+            </span>
+            <Select value={tenantId ?? undefined} onValueChange={setTenant} dir={dir}>
+              <SelectTrigger aria-labelledby="tenant-select-label" className="min-h-11 min-w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {tenants.map((x) => (
+                  <SelectItem key={x.id} value={x.id} className="min-h-11">
+                    {localized(locale, x.nameAr, x.nameEn)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         ) : null}
       </div>
 
@@ -84,8 +107,9 @@ export function Dashboard() {
           <button
             type="button"
             onClick={() => setBranch(null)}
+            aria-pressed={!branchId}
             className={cn(
-              'text-sm text-muted-foreground hover:text-foreground',
+              '-me-3 min-h-11 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
               !branchId && 'font-semibold text-foreground',
             )}
           >
@@ -103,7 +127,7 @@ export function Dashboard() {
                   onClick={() => setBranch(b.id)}
                   aria-pressed={branchId === b.id}
                   className={cn(
-                    'flex w-full items-start gap-3 rounded-xl border bg-card p-4 text-start shadow-sm transition hover:border-primary',
+                    'flex w-full items-start gap-3 rounded-xl border bg-card p-4 text-start shadow-sm transition-[border-color,box-shadow,transform] duration-150 ease-out hover:border-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100',
                     branchId === b.id && 'border-primary ring-2 ring-primary/20',
                   )}
                 >

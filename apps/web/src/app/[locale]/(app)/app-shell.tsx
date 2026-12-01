@@ -50,7 +50,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               {session.user.name}
             </span>
             <LocaleSwitcher />
-            <Button variant="ghost" size="sm" onClick={onSignOut}>
+            <Button
+              variant="ghost"
+              className="min-h-11 min-w-11 px-3"
+              onClick={onSignOut}
+              aria-label={t.common.signOut}
+            >
               <LogOut className="rtl:-scale-x-100" aria-hidden />
               <span className="hidden sm:inline">{t.common.signOut}</span>
             </Button>
