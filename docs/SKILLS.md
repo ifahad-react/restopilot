@@ -7,19 +7,19 @@ any installer. `skills-lock.json` pins the exact source commit of each skill.
 
 ## Installed skills
 
-| Skill | Source | Use it for |
-|---|---|---|
-| `design-taste-frontend` | Leonxlnx/taste-skill | Distinctive, non-generic page design with a browser checker. Aimed at marketing/landing pages. |
-| `emil-design-eng` | emilkowalski/skills | Interaction polish: hover/press states, menus, tooltips, motion. |
-| `build-awwwards-quality-sites` | MengTo/Skills | High-end layout and motion for showcase pages. |
-| `vercel-react-best-practices` | vercel-labs/agent-skills | React / Next.js performance rules applied while writing or reviewing code. |
-| `frontend-design` | anthropics/skills | Clear visual identity (color, type, direction) instead of default AI look. |
-| `seo` + 30 `seo-*` sub-skills | AgriciDaniel/claude-seo | Technical SEO, schema, sitemap, hreflang, local SEO, GEO/AI search audits. |
-| `shadcn` | shadcn-ui/ui | Adding, editing and fixing shadcn/ui components correctly. |
-| `webapp-testing` | anthropics/skills | Driving the running app in a real browser (Playwright): clicks, screenshots, console errors. |
-| `skill-creator` | anthropics/skills | Writing, testing and improving new skills. |
-| `k6` | grafana/skills | Load and performance tests for the API with k6. |
-| `21st-*` (7 skills) | 21st-dev/skill | 21st.dev catalog via the `21st` CLI: search/install React + shadcn components (`21st-cli-use`), build/explore/review UI (`21st-ui-build`, `21st-ui-explore`, `21st-ui-review`), generate UI with 21st AI (`21st-ai`), publish (`21st-registry`, `21st-design-sync`). |
+| Skill                          | Source                   | Use it for                                                                                                                                                                                                                                                           |
+| ------------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `design-taste-frontend`        | Leonxlnx/taste-skill     | Distinctive, non-generic page design with a browser checker. Aimed at marketing/landing pages.                                                                                                                                                                       |
+| `emil-design-eng`              | emilkowalski/skills      | Interaction polish: hover/press states, menus, tooltips, motion.                                                                                                                                                                                                     |
+| `build-awwwards-quality-sites` | MengTo/Skills            | High-end layout and motion for showcase pages.                                                                                                                                                                                                                       |
+| `vercel-react-best-practices`  | vercel-labs/agent-skills | React / Next.js performance rules applied while writing or reviewing code.                                                                                                                                                                                           |
+| `frontend-design`              | anthropics/skills        | Clear visual identity (color, type, direction) instead of default AI look.                                                                                                                                                                                           |
+| `seo` + 30 `seo-*` sub-skills  | AgriciDaniel/claude-seo  | Technical SEO, schema, sitemap, hreflang, local SEO, GEO/AI search audits.                                                                                                                                                                                           |
+| `shadcn`                       | shadcn-ui/ui             | Adding, editing and fixing shadcn/ui components correctly.                                                                                                                                                                                                           |
+| `webapp-testing`               | anthropics/skills        | Driving the running app in a real browser (Playwright): clicks, screenshots, console errors.                                                                                                                                                                         |
+| `skill-creator`                | anthropics/skills        | Writing, testing and improving new skills.                                                                                                                                                                                                                           |
+| `k6`                           | grafana/skills           | Load and performance tests for the API with k6.                                                                                                                                                                                                                      |
+| `21st-*` (7 skills)            | 21st-dev/skill           | 21st.dev catalog via the `21st` CLI: search/install React + shadcn components (`21st-cli-use`), build/explore/review UI (`21st-ui-build`, `21st-ui-explore`, `21st-ui-review`), generate UI with 21st AI (`21st-ai`), publish (`21st-registry`, `21st-design-sync`). |
 
 ## Project-rule notes (read before relying on a skill)
 
