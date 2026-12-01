@@ -49,13 +49,14 @@ export function backoffDelay(attempts: number): number {
   return base / 2 + Math.random() * (base / 2); // jitter avoids every terminal retrying at once
 }
 
+/**
+ * Appends an entry. Reading the last seq and adding the entry happen in one
+ * readwrite transaction, so concurrent enqueues (rapid taps, several tabs) are
+ * serialized by IndexedDB and never collide on the unique seq index.
+ */
 export async function enqueue(input: NewOutboxEntry, now = Date.now()): Promise<OutboxEntry> {
-  const last = await withStore<IDBCursorWithValue | null>(STORES.outbox, 'readonly', (s) =>
-    s.index('by_seq').openCursor(null, 'prev'),
-  );
-  const entry: OutboxEntry = {
+  const draft: Omit<OutboxEntry, 'seq'> = {
     id: input.id ?? uuidv7(),
-    seq: ((last?.value as OutboxEntry | undefined)?.seq ?? 0) + 1,
     method: input.method,
     path: input.path,
     body: input.body,
@@ -68,8 +69,22 @@ export async function enqueue(input: NewOutboxEntry, now = Date.now()): Promise<
     status: 'pending',
     lastError: null,
   };
-  await withStore(STORES.outbox, 'readwrite', (s) => s.add(entry));
-  return entry;
+  return withStore(
+    STORES.outbox,
+    'readwrite',
+    (s) =>
+      new Promise<OutboxEntry>((resolve, reject) => {
+        const last = s.index('by_seq').openCursor(null, 'prev');
+        last.onerror = () => reject(last.error);
+        last.onsuccess = () => {
+          const seq = ((last.result?.value as OutboxEntry | undefined)?.seq ?? 0) + 1;
+          const entry: OutboxEntry = { ...draft, seq };
+          const add = s.add(entry);
+          add.onerror = () => reject(add.error);
+          add.onsuccess = () => resolve(entry);
+        };
+      }),
+  );
 }
 
 export async function listOutbox(): Promise<OutboxEntry[]> {
