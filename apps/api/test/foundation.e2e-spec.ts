@@ -163,6 +163,20 @@ describe('Foundation (e2e)', () => {
         'device.registered',
       ]),
     );
+
+    // Paging follows the returned cursor; a malformed cursor is a 400, not a 500.
+    const page = await scoped(owner.agent, 'get', '/api/v1/audit-logs?limit=1').expect(200);
+    expect(page.body.nextCursor).toEqual(expect.any(String));
+    const next = await scoped(
+      owner.agent,
+      'get',
+      `/api/v1/audit-logs?limit=1&cursor=${page.body.nextCursor}`,
+    ).expect(200);
+    expect(next.body.items[0].id < page.body.nextCursor).toBe(true);
+    const bad = await scoped(owner.agent, 'get', '/api/v1/audit-logs?cursor=not-a-uuid').expect(
+      400,
+    );
+    expect(bad.body.error.code).toBe('VALIDATION_FAILED');
   });
 
   it('does not let delegated admins grant permissions they do not hold', async () => {
