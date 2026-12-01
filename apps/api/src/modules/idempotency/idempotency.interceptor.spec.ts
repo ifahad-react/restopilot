@@ -216,4 +216,16 @@ describe('IdempotencyInterceptor', () => {
     expect(prisma.idempotencyRecord.delete).toHaveBeenCalledWith({ where: { id: 'record-new' } });
     expect(prisma.idempotencyRecord.update).not.toHaveBeenCalled();
   });
+
+  it('keeps the key and returns the committed response when storing it fails', async () => {
+    const { interceptor, prisma, execution } = setup();
+    prisma.idempotencyRecord.update.mockRejectedValueOnce(new Error('connection lost'));
+    const next = handlerReturning({ id: 'branch-1' });
+
+    await expect(firstValueFrom(interceptor.intercept(execution, next))).resolves.toEqual({
+      id: 'branch-1',
+    });
+    expect(next.handle).toHaveBeenCalledTimes(1);
+    expect(prisma.idempotencyRecord.delete).not.toHaveBeenCalled();
+  });
 });
