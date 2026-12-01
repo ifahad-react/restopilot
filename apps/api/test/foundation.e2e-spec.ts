@@ -131,6 +131,26 @@ describe('Foundation (e2e)', () => {
       .expect(201);
     expect(device.body).toMatchObject({ id: deviceId, branchId: north.id, lastSyncSeq: '0' });
 
+    // Re-registering a device that belongs to a branch the caller cannot manage must not
+    // move it into the caller's branch.
+    const mainDeviceId = uuidv7();
+    await scoped(owner.agent, 'post', '/api/v1/devices')
+      .set(HEADERS.branch, branch.id)
+      .set(HEADERS.idempotencyKey, uuidv7())
+      .send({ id: mainDeviceId, name: 'Main POS', type: 'POS' })
+      .expect(201);
+    await scoped(outsider.agent, 'post', '/api/v1/devices')
+      .set(HEADERS.branch, north.id)
+      .set(HEADERS.idempotencyKey, uuidv7())
+      .send({ id: mainDeviceId, name: 'Hijacked', type: 'POS' })
+      .expect(403);
+    const mainDevices = await scoped(owner.agent, 'get', '/api/v1/devices')
+      .set(HEADERS.branch, branch.id)
+      .expect(200);
+    expect(mainDevices.body).toEqual([
+      expect.objectContaining({ id: mainDeviceId, name: 'Main POS', branchId: branch.id }),
+    ]);
+
     // Every change above is in the audit log.
     const audit = await scoped(owner.agent, 'get', '/api/v1/audit-logs?limit=50').expect(200);
     const actions = audit.body.items.map((e: { action: string }) => e.action);
