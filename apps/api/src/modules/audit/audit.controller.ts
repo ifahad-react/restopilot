@@ -6,6 +6,8 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RequirePermissions, TenantScoped } from '../access/decorators.js';
 
 const auditQuerySchema = paginationQuerySchema.extend({
+  // The cursor is compared against a uuid column; anything else would fail in PostgreSQL.
+  cursor: z.uuid().optional(),
   entityType: z.string().max(60).optional(),
   entityId: z.string().max(60).optional(),
   actorUserId: z.string().max(60).optional(),
