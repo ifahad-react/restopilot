@@ -215,6 +215,70 @@ describe('Foundation (e2e)', () => {
       .expect(201);
   });
 
+  it('does not let delegated admins revoke or edit access they do not hold', async () => {
+    const owner = await signUp('revoker');
+    const delegate = await signUp('revoke-delegate');
+    const manager = await signUp('revoke-manager');
+    const { tenant } = await onboard(owner.agent, `revoke-${run}`);
+    const scoped = (
+      agent: Agent,
+      method: 'get' | 'post' | 'patch' | 'put' | 'delete',
+      url: string,
+    ) => agent[method](url).set(HEADERS.tenant, tenant.id);
+
+    const peopleAdmin = await scoped(owner.agent, 'post', '/api/v1/roles')
+      .set(HEADERS.idempotencyKey, uuidv7())
+      .send({
+        key: 'people_admin',
+        name: { ar: 'مسؤول الموظفين' },
+        permissions: ['member.read', 'member.manage', 'role.read', 'role.manage'],
+      })
+      .expect(201);
+    const auditor = await scoped(owner.agent, 'post', '/api/v1/roles')
+      .set(HEADERS.idempotencyKey, uuidv7())
+      .send({ key: 'auditor', name: { ar: 'مدقق' }, permissions: ['audit.read'] })
+      .expect(201);
+    const roles = await scoped(owner.agent, 'get', '/api/v1/roles').expect(200);
+    const admin = roles.body.find((r: { key: string }) => r.key === 'admin');
+    await scoped(owner.agent, 'post', '/api/v1/members')
+      .set(HEADERS.idempotencyKey, uuidv7())
+      .send({ email: delegate.email, assignments: [{ roleId: peopleAdmin.body.id }] })
+      .expect(201);
+    const managerMember = await scoped(owner.agent, 'post', '/api/v1/members')
+      .set(HEADERS.idempotencyKey, uuidv7())
+      .send({ email: manager.email, assignments: [{ roleId: admin.id }] })
+      .expect(201);
+    const viewer = await scoped(delegate.agent, 'post', '/api/v1/roles')
+      .set(HEADERS.idempotencyKey, uuidv7())
+      .send({ key: 'member_viewer', name: { ar: 'عارض الموظفين' }, permissions: ['member.read'] })
+      .expect(201);
+
+    // Demoting a member whose access exceeds the caller's is rejected.
+    await scoped(delegate.agent, 'put', `/api/v1/members/${managerMember.body.id}/assignments`)
+      .send({ assignments: [{ roleId: viewer.body.id }] })
+      .expect(403);
+    // As is stripping or deleting a role that carries permissions the caller lacks.
+    await scoped(delegate.agent, 'patch', `/api/v1/roles/${admin.id}`)
+      .send({ version: admin.version, permissions: ['member.read'] })
+      .expect(403);
+    await scoped(delegate.agent, 'delete', `/api/v1/roles/${auditor.body.id}`).expect(403);
+
+    // Nothing changed: the manager still holds admin, and both roles are intact.
+    const members = await scoped(owner.agent, 'get', '/api/v1/members').expect(200);
+    const stillAdmin = members.body.find((m: { id: string }) => m.id === managerMember.body.id);
+    expect(stillAdmin.assignments.map((a: { roleId: string }) => a.roleId)).toEqual([admin.id]);
+    const after = await scoped(owner.agent, 'get', '/api/v1/roles').expect(200);
+    const adminAfter = after.body.find((r: { id: string }) => r.id === admin.id);
+    expect(adminAfter.permissions).toEqual(admin.permissions);
+    expect(after.body.some((r: { id: string }) => r.id === auditor.body.id)).toBe(true);
+
+    // Managing access within the caller's own permissions still works.
+    await scoped(delegate.agent, 'patch', `/api/v1/roles/${viewer.body.id}`)
+      .send({ version: viewer.body.version, permissions: ['member.read', 'role.read'] })
+      .expect(200);
+    await scoped(delegate.agent, 'delete', `/api/v1/roles/${viewer.body.id}`).expect(204);
+  });
+
   it('keeps tenants isolated from each other', async () => {
     const a = await signUp('alpha');
     const b = await signUp('bravo');

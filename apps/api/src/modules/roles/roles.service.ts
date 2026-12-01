@@ -46,6 +46,8 @@ export class RolesService {
     return this.prisma.scoped().$transaction(async (tx) => {
       const before = await tx.role.findUnique({ where: { id } });
       if (!before) throw notFound('Role');
+      // Editing a role changes the access of everyone assigned to it.
+      this.access.assertCanGrant(before.permissions);
       if (before.key === 'owner' && input.permissions) {
         throw new BadRequestException({
           code: 'SYSTEM_ROLE_LOCKED',
@@ -81,6 +83,7 @@ export class RolesService {
     return this.prisma.scoped().$transaction(async (tx) => {
       const role = await tx.role.findUnique({ where: { id } });
       if (!role) throw notFound('Role');
+      this.access.assertCanGrant(role.permissions);
       if (role.isSystem) {
         throw new BadRequestException({
           code: 'SYSTEM_ROLE_LOCKED',
