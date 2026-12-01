@@ -37,11 +37,12 @@ export const viewport: Viewport = {
 export default async function LocaleLayout({ children, params }: LayoutProps<'/[locale]'>) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
+  const dictionary = await getDictionary(locale);
 
   return (
     <html lang={locale} dir={localeDirection(locale)} className={`${plexArabic.variable} h-full`}>
       <body className="min-h-full font-sans">
-        <I18nProvider locale={locale}>
+        <I18nProvider locale={locale} dictionary={dictionary}>
           <Providers>{children}</Providers>
         </I18nProvider>
       </body>
