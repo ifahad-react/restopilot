@@ -13,7 +13,6 @@ import type { ApiErrorBody } from '@restopilot/shared';
 interface PrismaKnownError {
   name: string;
   code: string;
-  meta?: Record<string, unknown>;
 }
 
 function isPrismaKnownError(error: unknown): error is PrismaKnownError {
@@ -66,11 +65,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     } else if (isPrismaKnownError(exception)) {
       if (exception.code === 'P2002') {
         status = HttpStatus.CONFLICT;
-        body = {
-          code: 'ALREADY_EXISTS',
-          message: 'A record with these values already exists',
-          details: exception.meta,
-        };
+        // `meta` carries the raw driver error (table, index, SQLSTATE); keep it server-side.
+        body = { code: 'ALREADY_EXISTS', message: 'A record with these values already exists' };
       } else if (exception.code === 'P2025') {
         status = HttpStatus.NOT_FOUND;
         body = { code: 'NOT_FOUND', message: 'Record not found' };
