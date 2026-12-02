@@ -47,7 +47,9 @@ function setup(options: Setup = {}) {
         version: 1,
       })),
       findUnique: vi.fn(async () => existing),
-      updateMany: vi.fn(async () => ({ count: options.updated ?? 1 })),
+      updateMany: vi.fn(async (_args: { data: Record<string, unknown> }) => ({
+        count: options.updated ?? 1,
+      })),
       findUniqueOrThrow: vi.fn(async () => ({ ...existing, nameAr: 'محدث', version: 3 })),
     },
     role: { create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => data) },
@@ -107,7 +109,7 @@ describe('TenantsService', () => {
       const result = await service.create(USER, { ...input, id: undefined });
 
       expect(result.tenant.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab]/);
-      expect(tx.membership.create.mock.calls[0][0].data.tenantId).toBe(result.tenant.id);
+      expect(tx.membership.create.mock.calls[0]?.[0].data.tenantId).toBe(result.tenant.id);
     });
 
     it('seeds every system role as a locked system role with its permissions', async () => {
@@ -227,7 +229,7 @@ describe('TenantsService', () => {
       const { service, tx } = setup();
       await service.update({ version: 2, defaultLocale: 'en' });
 
-      const { data } = tx.tenant.updateMany.mock.calls[0][0] as { data: Record<string, unknown> };
+      const data = tx.tenant.updateMany.mock.calls[0]![0].data;
       expect(data.nameAr).toBeUndefined();
       expect(data.nameEn).toBeUndefined();
       expect(data.defaultLocale).toBe('en');
